@@ -1,5 +1,6 @@
 import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, ManyToOne, JoinColumn } from 'typeorm';
 import { Categoria } from '../../categorias/entities/categoria.entity';
+import { User } from '../../users/user.entity';
 
 @Entity('dispositivos')
 export class Dispositivo {
@@ -22,6 +23,13 @@ export class Dispositivo {
   @JoinColumn({ name: 'categoria_id' })
   categoria: Categoria;
 
+  @Column({ name: 'creado_por', type: 'uuid', nullable: true })
+  creadoPorId: string | null;
+
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'creado_por' })
+  creadoPor: User | null;
+  
   @CreateDateColumn()
   createdAt: Date;
 

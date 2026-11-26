@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, ILike } from 'typeorm';
 import { Dispositivo } from './entities/dispositivo.entity';
@@ -6,6 +10,8 @@ import { CreateDispositivoDto } from './dto/create-dispositivo.dto';
 import { UpdateDispositivoDto } from './dto/update-dispositivo.dto';
 import { PaginationQueryDto } from './dto/pagination-query.dto';
 import { Categoria } from '../categorias/entities/categoria.entity';
+import { UsuarioAutenticado } from '../auth/usuario-autenticado.interface';
+import { Rol } from '../users/rol.enum';
 
 @Injectable()
 export class DispositivosService {
@@ -16,7 +22,7 @@ export class DispositivosService {
     private readonly categoriaRepository: Repository<Categoria>,
   ) {}
 
-  async create(createDispositivoDto: CreateDispositivoDto) {
+  async create(createDispositivoDto: CreateDispositivoDto, userId: string) {
     const { categoriaId, ...dispositivoData } = createDispositivoDto;
 
     const categoria = await this.categoriaRepository.findOne({
@@ -30,6 +36,7 @@ export class DispositivosService {
     const dispositivo = this.dispositivoRepository.create({
       ...dispositivoData,
       categoria,
+      creadoPorId: userId,
     });
 
     return await this.dispositivoRepository.save(dispositivo);
@@ -39,7 +46,6 @@ export class DispositivosService {
     const { page = 1, limit = 10, search, order = 'ASC' } = paginationQueryDto;
     const skip = (page - 1) * limit;
 
-    // Construimos las condiciones de búsqueda si viene el parámetro 'search'
     const where = search
       ? [
           { nombre: ILike(`%${search}%`) },
@@ -79,9 +85,23 @@ export class DispositivosService {
     return dispositivo;
   }
 
-  async update(id: string, updateDispositivoDto: UpdateDispositivoDto) {
+  async update(
+    id: string,
+    updateDispositivoDto: UpdateDispositivoDto,
+    usuario: UsuarioAutenticado,
+  ) {
     const { categoriaId, ...dispositivoData } = updateDispositivoDto;
     const dispositivo = await this.findOne(id);
+
+    // Regla de recursos propios: solo ADMIN edita dispositivos ajenos.
+    if (
+      usuario.rol !== Rol.ADMIN &&
+      dispositivo.creadoPorId !== usuario.userId
+    ) {
+      throw new ForbiddenException(
+        'Solo puedes modificar los dispositivos que tú registraste',
+      );
+    }
 
     if (categoriaId) {
       const categoria = await this.categoriaRepository.findOne({

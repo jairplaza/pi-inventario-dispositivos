@@ -2,6 +2,7 @@ import { Injectable, ConflictException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from './user.entity';
+import { Rol } from './rol.enum';
 import { CreateUserDto } from './dto/create-user.dto';
 
 @Injectable()
@@ -13,11 +14,11 @@ export class UsersService {
 
   async create(
     createUserDto: CreateUserDto,
-  ): Promise<{ id: string; username: string }> {
+  ): Promise<{ id: string; username: string; rol: Rol }> {
     try {
       const user = this.userRepository.create(createUserDto);
       const saved = await this.userRepository.save(user);
-      return { id: saved.id, username: saved.username };
+      return { id: saved.id, username: saved.username, rol: saved.rol };
     } catch (error: any) {
       if (error.code === '23505') {
         throw new ConflictException('El nombre de usuario ya existe');
@@ -30,4 +31,3 @@ export class UsersService {
     return await this.userRepository.findOne({ where: { username } });
   }
 }
-
