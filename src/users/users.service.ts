@@ -30,4 +30,23 @@ export class UsersService {
   async findOneByUsername(username: string): Promise<User | null> {
     return await this.userRepository.findOne({ where: { username } });
   }
+
+  // Crea el administrador inicial si no existe; nunca modifica uno existente.
+  async asegurarAdministrador(
+    username: string,
+    password: string,
+  ): Promise<'creado' | 'existente'> {
+    const existente = await this.findOneByUsername(username);
+    if (existente) {
+      return 'existente';
+    }
+    const admin = this.userRepository.create({
+      username,
+      password,
+      rol: Rol.ADMIN,
+    });
+    await this.userRepository.save(admin);
+    return 'creado';
+  }
 }
+

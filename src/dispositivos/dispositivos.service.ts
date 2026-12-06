@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -22,6 +23,22 @@ export class DispositivosService {
     private readonly categoriaRepository: Repository<Categoria>,
   ) {}
 
+  // Convierte la violación de unicidad de PostgreSQL (23505) en un 409 comprensible.
+  private traducirErrorDeGuardado(error: unknown): unknown {
+    const e = error as { code?: string; detail?: string };
+    if (e?.code === '23505') {
+      const detalle = e.detail ?? '';
+      if (detalle.includes('(serial)')) {
+        return new ConflictException('Ya existe un dispositivo con ese serial');
+      }
+      if (detalle.includes('(nombre)')) {
+        return new ConflictException('Ya existe un dispositivo con ese nombre');
+      }
+      return new ConflictException('Ya existe un dispositivo con esos datos');
+    }
+    return error;
+  }
+
   async create(createDispositivoDto: CreateDispositivoDto, userId: string) {
     const { categoriaId, ...dispositivoData } = createDispositivoDto;
 
@@ -39,7 +56,11 @@ export class DispositivosService {
       creadoPorId: userId,
     });
 
-    return await this.dispositivoRepository.save(dispositivo);
+    try {
+      return await this.dispositivoRepository.save(dispositivo);
+    } catch (error) {
+      throw this.traducirErrorDeGuardado(error);
+    }
   }
 
   async findAll(paginationQueryDto: PaginationQueryDto) {
@@ -114,7 +135,11 @@ export class DispositivosService {
     }
 
     this.dispositivoRepository.merge(dispositivo, dispositivoData);
-    return await this.dispositivoRepository.save(dispositivo);
+    try {
+      return await this.dispositivoRepository.save(dispositivo);
+    } catch (error) {
+      throw this.traducirErrorDeGuardado(error);
+    }
   }
 
   async remove(id: string) {

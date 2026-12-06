@@ -17,7 +17,22 @@ async function bootstrap() {
 
   app.useGlobalFilters(new AllExceptionsFilter());
 
-  const config = new DocumentBuilder()
+  // CORS: orígenes permitidos separados por coma en CORS_ORIGINS.
+  // Si la variable está vacía, CORS queda desactivado (más seguro por defecto).
+  const origenesPermitidos = (process.env.CORS_ORIGINS ?? '')
+    .split(',')
+    .map((origen) => origen.trim())
+    .filter(Boolean);
+
+  app.enableCors({
+    origin: origenesPermitidos.length > 0 ? origenesPermitidos : false,
+    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  });
+
+  const port = Number(process.env.PORT ?? 3000);
+
+  const builder = new DocumentBuilder()
     .setTitle('API Inventario de Dispositivos')
     .setDescription(
       'API REST para la gestión de inventario de dispositivos, categorías y control de acceso por roles (ADMIN y SOPORTE).',
@@ -31,12 +46,17 @@ async function bootstrap() {
         description: 'Ingresa el token JWT obtenido en POST /auth/login',
       },
       'JWT-auth',
-    )
-    .build();
+    );
 
-  const document = SwaggerModule.createDocument(app, config);
+  // Si hay URL pública, va primero para que "Try it out" apunte al servidor desplegado.
+  if (process.env.API_PUBLIC_URL) {
+    builder.addServer(process.env.API_PUBLIC_URL, 'Producción');
+  }
+  builder.addServer(`http://localhost:${port}`, 'Local');
+
+  const document = SwaggerModule.createDocument(app, builder.build());
   SwaggerModule.setup('api/docs', app, document);
 
-  await app.listen(process.env.PORT ?? 3000);
+  await app.listen(port);
 }
 void bootstrap();
